@@ -1,7 +1,7 @@
 // Settings: appearance, daily goal and data management.
 import { loadDemoData, store } from '../store.js';
-import { dateISO, escapeHtml } from '../utils.js';
-import { card, confirmDialog, field, icon, icons, segmented, toast } from '../ui.js';
+import { dateISO } from '../utils.js';
+import { card, confirmDialog, icon, icons, segmented, toast } from '../ui.js';
 
 const THEMES = [
   { value: 'light', label: 'Light' },

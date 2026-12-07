@@ -8,16 +8,8 @@ import { barChart, destroyCharts, doughnutChart } from '../charts.js';
 import { card, emptyState, icon, icons, progressBar } from '../ui.js';
 
 export default function analytics(root) {
-  root.addEventListener('click', onClick);
   paint();
-  return () => {
-    root.removeEventListener('click', onClick);
-    destroyCharts();
-  };
-
-  function onClick(event) {
-    if (event.target.closest('[data-act="new-subject"]')) location.hash = '#/subjects';
-  }
+  return () => destroyCharts();
 
   function statCard({ label, value, note, iconName, chip }) {
     return `<article class="card stat">

@@ -56,15 +56,11 @@ export default function timetable(root) {
     });
   }
 
-  function chapterOptions(subjectId, selected = '') {
+  function chapterOptions(subjectId) {
     const subject = store.state.subjects.find((item) => item.id === subjectId);
     return [
       { value: '', label: 'General study (no chapter)' },
-      ...(subject?.chapters || []).map((chapter) => ({
-        value: chapter.id,
-        label: chapter.name,
-        selected: chapter.id === selected
-      }))
+      ...(subject?.chapters || []).map((chapter) => ({ value: chapter.id, label: chapter.name }))
     ];
   }
 
@@ -102,7 +98,7 @@ export default function timetable(root) {
           name: 'chapterId',
           type: 'select',
           value: entry?.chapterId || '',
-          options: chapterOptions(subjectId, entry?.chapterId || '')
+          options: chapterOptions(subjectId)
         })}
         <div class="field">
           <span>Days</span>
@@ -146,7 +142,7 @@ export default function timetable(root) {
 
     dialog.querySelector('[name="subjectId"]').addEventListener('change', (event) => {
       const chapterSelect = dialog.querySelector('[name="chapterId"]');
-      const options = chapterOptions(event.target.value, '');
+      const options = chapterOptions(event.target.value);
       chapterSelect.innerHTML = options
         .map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
         .join('');
@@ -164,7 +160,7 @@ export default function timetable(root) {
     return minutes > 0 ? minutes : 0;
   }
 
-  function sessionCard(entry, dates) {
+  function sessionCard(entry) {
     const subject = store.state.subjects.find((item) => item.id === entry.subjectId);
     const chapter = subject?.chapters.find((item) => item.id === entry.chapterId);
     const color = subject?.color || 'var(--primary)';
@@ -197,7 +193,7 @@ export default function timetable(root) {
           <span class="day-col__name">${DAY_SHORT[dayIndex]}</span>
           <span class="day-col__date">${date.getDate()} ${date.toLocaleDateString(undefined, { month: 'short' })}</span>
         </div>
-        ${slots.length ? slots.map((entry) => sessionCard(entry, dates)).join('') : '<p class="day-col__empty">Free</p>'}
+        ${slots.length ? slots.map((entry) => sessionCard(entry)).join('') : '<p class="day-col__empty">Free</p>'}
       </div>`;
     }).join('')}</div></div>`;
 
@@ -256,9 +252,6 @@ export default function timetable(root) {
             })
       }`;
 
-    if (mode === 'today' && scheduledToday.some((entry) => overlapsNow(entry.startTime, entry.endTime))) {
-      // now marker is styled via .is-now
-    }
     icons();
   }
 

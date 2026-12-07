@@ -39,10 +39,6 @@ export function emptyState({ iconName = 'inbox', title, text = '', action = '' }
   </div>`;
 }
 
-export function badge(text, variant = '', extra = '') {
-  return `<span class="badge${variant ? ` badge--${variant}` : ''}"${extra ? ` ${extra}` : ''}>${text}</span>`;
-}
-
 export function segmented(name, items, active) {
   return `<div class="segmented" role="group" data-segmented="${escapeHtml(name)}">${items
     .map(

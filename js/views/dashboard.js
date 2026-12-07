@@ -4,7 +4,7 @@ import {
   tasksForToday, timetableForDay, upcomingExams, weekMinutes, todayMinutes
 } from '../store.js';
 import {
-  DAY_SHORT, daysUntil, escapeHtml, formatDate, formatLongDate, formatMinutes,
+  DAY_SHORT, daysUntil, escapeHtml, formatDateRange, formatLongDate, formatMinutes,
   formatTime, relativeDay, todayISO, clamp
 } from '../utils.js';
 import { card, emptyState, icon, icons, progressBar } from '../ui.js';
@@ -167,16 +167,16 @@ export default function dashboard(root) {
       ? `<div class="list">${nextExams
           .map((exam) => {
             const info = examProgress(exam);
-            const days = daysUntil(exam.date);
+            const days = daysUntil(exam.startDate);
             const tone = days <= 3 ? 'danger' : days <= 7 ? 'warning' : 'info';
             return `<a class="list-item" href="#/exams">
               <span class="icon-chip icon-chip--warning">${icon('graduation-cap')}</span>
               <div class="list-item__body">
                 <p class="list-item__title">${escapeHtml(exam.name)}</p>
-                <div class="list-item__meta"><span>${escapeHtml(formatDate(exam.date))}${exam.time ? ` · ${escapeHtml(formatTime(exam.time))}` : ''}</span><span>·</span><span>${info.done}/${info.total} prepared</span></div>
+                <div class="list-item__meta"><span>${escapeHtml(formatDateRange(exam.startDate, exam.endDate))}${exam.time ? ` · ${escapeHtml(formatTime(exam.time))}` : ''}</span><span>·</span><span>${info.done}/${info.total} prepared</span></div>
                 <div style="margin-top:6px">${progressBar(info.pct, info.pct >= 70 ? 'success' : info.pct >= 40 ? 'warning' : 'danger')}</div>
               </div>
-              <span class="badge badge--${tone}">${days === 0 ? 'Today' : days === 1 ? '1 day' : `${days} days`}</span>
+              <span class="badge badge--${tone}">${days < 0 ? 'Ongoing' : days === 0 ? 'Today' : days === 1 ? '1 day' : `${days} days`}</span>
             </a>`;
           })
           .join('')}</div>`

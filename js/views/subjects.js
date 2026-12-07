@@ -1,5 +1,7 @@
 // Subjects & chapters: create, edit, delete, completion and notes.
-import { removeChapter, removeSubject, store, subjectProgress, toggleChapter } from '../store.js';
+import {
+  removeChapter, removeSubject, store, subjectMinutesTotal, subjectProgress, toggleChapter
+} from '../store.js';
 import { SUBJECT_COLORS, escapeHtml, formatMinutes, uid } from '../utils.js';
 import {
   card, confirmDialog, emptyState, field, icon, icons, openDialog, progressBar, readValue, toast
@@ -216,9 +218,7 @@ export default function subjects(root) {
   function subjectCard(subject) {
     const progress = subjectProgress(subject);
     const open = expanded.has(subject.id);
-    const minutes = store.state.sessions
-      .filter((session) => session.subjectId === subject.id)
-      .reduce((total, session) => total + session.duration, 0);
+    const minutes = subjectMinutesTotal(subject.id);
 
     return `<article class="card subject-card">
       <header class="subject-card__head">

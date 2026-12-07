@@ -1,6 +1,6 @@
 // Exam planner: exams with subject-wise syllabuses and separate preparation state.
 import { examProgress, getSubject, store } from '../store.js';
-import { addDays, dateISO, daysUntil, escapeHtml, formatDate, formatTime, uid } from '../utils.js';
+import { addDays, dateISO, daysUntil, escapeHtml, formatDateRange, formatTime, uid } from '../utils.js';
 import {
   card, confirmDialog, emptyState, field, icon, icons, openDialog, progressBar, readValue, toast
 } from '../ui.js';
@@ -41,20 +41,6 @@ export default function exams(root) {
         });
         paint();
         break;
-      case 'check-all': {
-        const entryKey = `${examId}:${subjectId}`;
-        store.update((draft) => {
-          const exam = draft.exams.find((item) => item.id === examId);
-          const entry = exam?.subjects.find((item) => item.subjectId === subjectId);
-          entry?.chapters.forEach((item) => {
-            item.prepared = true;
-          });
-        });
-        openSubjects.add(entryKey);
-        toast('All chapters marked prepared');
-        paint();
-        break;
-      }
       default:
         break;
     }
@@ -121,7 +107,10 @@ export default function exams(root) {
       bodyHTML: `
         ${field({ label: 'Exam name', name: 'name', value: exam?.name || '', placeholder: 'e.g. First Term Examination', required: true })}
         <div class="field-row">
-          ${field({ label: 'Date', name: 'date', type: 'date', value: exam?.date || dateISO(addDays(new Date(), 7)), required: true })}
+          ${field({ label: 'Start date', name: 'startDate', type: 'date', value: exam?.startDate || dateISO(addDays(new Date(), 7)), required: true })}
+          ${field({ label: 'End date', name: 'endDate', type: 'date', value: exam?.endDate || dateISO(addDays(new Date(), 7)), required: true })}
+        </div>
+        <div class="field-row">
           ${field({ label: 'Start time', name: 'time', type: 'time', value: exam?.time || '09:00', optional: true })}
         </div>
         <div class="field">
@@ -131,9 +120,12 @@ export default function exams(root) {
         </div>`,
       onSubmit: (form) => {
         const name = readValue(form, 'name');
-        const date = readValue(form, 'date');
+        const startDate = readValue(form, 'startDate');
+        const endDate = readValue(form, 'endDate');
         if (!name) return 'Give the exam a name.';
-        if (!date) return 'Choose the exam date.';
+        if (!startDate) return 'Choose the exam start date.';
+        if (!endDate) return 'Choose the exam end date.';
+        if (endDate < startDate) return 'The end date cannot be before the start date.';
         const time = readValue(form, 'time');
 
         const previous = new Map();
@@ -161,7 +153,8 @@ export default function exams(root) {
             const target = draft.exams.find((item) => item.id === exam.id);
             if (target) {
               target.name = name;
-              target.date = date;
+              target.startDate = startDate;
+              target.endDate = endDate;
               target.time = time;
               target.subjects = selected;
             }
@@ -169,7 +162,7 @@ export default function exams(root) {
           toast('Exam updated');
         } else {
           store.update((draft) => {
-            draft.exams.push({ id: uid('exam'), name, date, time, subjects: selected });
+            draft.exams.push({ id: uid('exam'), name, startDate, endDate, time, subjects: selected });
           });
           toast('Exam added to the planner');
         }
@@ -228,9 +221,11 @@ export default function exams(root) {
 
   function examCard(exam) {
     const info = examProgress(exam);
-    const days = daysUntil(exam.date);
-    const past = days !== null && days < 0;
-    const tone = past ? '' : days <= 3 ? 'danger' : days <= 7 ? 'warning' : 'info';
+    const daysToStart = daysUntil(exam.startDate);
+    const daysToEnd = daysUntil(exam.endDate);
+    const past = daysToEnd < 0;
+    const ongoing = !past && daysToStart < 0;
+    const tone = past ? '' : daysToStart <= 3 ? 'danger' : daysToStart <= 7 ? 'warning' : 'info';
     const pending = exam.subjects.reduce((count, entry) => count + entry.chapters.filter((item) => !item.prepared).length, 0);
 
     return `<article class="card exam-card">
@@ -239,13 +234,13 @@ export default function exams(root) {
           <h3>${escapeHtml(exam.name)}</h3>
           <p>
             ${icon('calendar')}
-            <span>${escapeHtml(formatDate(exam.date, { year: 'numeric' }))}${exam.time ? ` · ${escapeHtml(formatTime(exam.time))}` : ''}</span>
+            <span>${escapeHtml(formatDateRange(exam.startDate, exam.endDate, { year: 'numeric' }))}${exam.time ? ` · ${escapeHtml(formatTime(exam.time))}` : ''}</span>
             ${past ? '<span class="badge">Past</span>' : `<span class="badge badge--${tone}">${pending} pending</span>`}
           </p>
         </div>
         <div class="exam-card__countdown">
-          <strong>${past ? '—' : days === 0 ? 'Today' : days}</strong>
-          <span>${past ? 'finished' : days === 0 ? '' : days === 1 ? 'day left' : 'days left'}</span>
+          <strong>${past ? '—' : ongoing ? 'Ongoing' : daysToStart === 0 ? 'Today' : daysToStart}</strong>
+          <span>${past ? 'finished' : ongoing ? 'exam period' : daysToStart === 0 ? '' : daysToStart === 1 ? 'day left' : 'days left'}</span>
         </div>
       </header>
       <div>
@@ -268,8 +263,8 @@ export default function exams(root) {
   function paint() {
     const state = store.state;
     const today = dateISO(new Date());
-    const upcoming = state.exams.filter((exam) => exam.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-    const past = state.exams.filter((exam) => exam.date < today).sort((a, b) => b.date.localeCompare(a.date));
+    const upcoming = state.exams.filter((exam) => exam.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const past = state.exams.filter((exam) => exam.endDate < today).sort((a, b) => b.startDate.localeCompare(a.startDate));
     const ordered = [...upcoming, ...past];
 
     root.innerHTML = `

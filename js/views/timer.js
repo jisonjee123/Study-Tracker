@@ -77,7 +77,7 @@ export default function timerView(root) {
         break;
       case 'skip':
         stopTimer();
-        timer.phase = nextPhase(true);
+        timer.phase = nextPhase();
         paint();
         break;
       case 'phase':
@@ -92,7 +92,6 @@ export default function timerView(root) {
         paint();
         break;
       }
-      case 'new-subject':
       default:
         break;
     }
@@ -146,10 +145,8 @@ export default function timerView(root) {
     completedGuard = false;
   }
 
-  function nextPhase(skip = false) {
-    if (!skip) return timer.phase === 'focus' ? 'short' : 'focus';
-    if (timer.phase === 'focus') return 'short';
-    return 'focus';
+  function nextPhase() {
+    return timer.phase === 'focus' ? 'short' : 'focus';
   }
 
   /** Persist the current run as a study session. Returns the minutes saved. */
@@ -399,9 +396,4 @@ export default function timerView(root) {
     icons();
     updateDisplay();
   }
-
-  // Keep the display fresh even after a re-render while paused.
-  updateDisplay();
 }
-
-export { elapsedMs };

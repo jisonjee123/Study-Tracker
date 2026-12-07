@@ -1,6 +1,6 @@
 // Data layer: state shape, LocalStorage persistence and derived selectors.
 import {
-  addDays, clamp, dateISO, parseDate, startOfDay, startOfWeek, sum, todayISO, uid, DAY_ORDER
+  addDays, clamp, dateISO, parseDate, startOfDay, startOfWeek, sum, todayISO, uid
 } from './utils.js';
 
 const STORAGE_KEY = 'study-tracker:v1';
@@ -23,6 +23,7 @@ const bool = (value) => value === true;
 const list = (value) => (Array.isArray(value) ? value : []);
 const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
 const isTime = (value) => typeof value === 'string' && /^\d{2}:\d{2}$/.test(value);
+const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** Coerce anything read from storage/import into a valid state object. */
 function normalize(raw) {
@@ -88,20 +89,26 @@ function normalize(raw) {
 
   const exams = list(raw.exams)
     .filter((exam) => exam && typeof exam === 'object')
-    .map((exam) => ({
-      id: str(exam.id) || uid('exam'),
-      name: str(exam.name, 'Untitled exam'),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(str(exam.date)) ? exam.date : todayISO(),
-      time: isTime(exam.time) ? exam.time : '',
-      subjects: list(exam.subjects)
-        .filter((entry) => entry && subjectIds.has(entry.subjectId))
-        .map((entry) => ({
-          subjectId: entry.subjectId,
-          chapters: list(entry.chapters)
-            .filter((chapter) => chapter && chapterIds.has(chapter.chapterId))
-            .map((chapter) => ({ chapterId: chapter.chapterId, prepared: bool(chapter.prepared) }))
-        }))
-    }));
+    .map((exam) => {
+      // Older saves stored a single `date`; treat that as a one-day exam.
+      const startDate = isDate(exam.startDate) ? exam.startDate : isDate(exam.date) ? exam.date : todayISO();
+      const endDate = isDate(exam.endDate) && exam.endDate >= startDate ? exam.endDate : startDate;
+      return {
+        id: str(exam.id) || uid('exam'),
+        name: str(exam.name, 'Untitled exam'),
+        startDate,
+        endDate,
+        time: isTime(exam.time) ? exam.time : '',
+        subjects: list(exam.subjects)
+          .filter((entry) => entry && subjectIds.has(entry.subjectId))
+          .map((entry) => ({
+            subjectId: entry.subjectId,
+            chapters: list(entry.chapters)
+              .filter((chapter) => chapter && chapterIds.has(chapter.chapterId))
+              .map((chapter) => ({ chapterId: chapter.chapterId, prepared: bool(chapter.prepared) }))
+          }))
+      };
+    });
 
   const theme = ['light', 'dark', 'system'].includes(raw.settings?.theme) ? raw.settings.theme : 'dark';
 
@@ -179,16 +186,7 @@ export const store = {
 /* Selectors — everything derived, nothing duplicated in storage             */
 /* ------------------------------------------------------------------------- */
 
-export const subjects = () => state.subjects;
 export const getSubject = (id) => state.subjects.find((subject) => subject.id === id) || null;
-
-export function getChapter(chapterId) {
-  for (const subject of state.subjects) {
-    const chapter = subject.chapters.find((item) => item.id === chapterId);
-    if (chapter) return { subject, chapter };
-  }
-  return null;
-}
 
 export function subjectProgress(subject) {
   const total = subject.chapters.length;
@@ -280,10 +278,10 @@ export function upcomingExams(limit = 3) {
   const today = startOfDay(new Date());
   return [...state.exams]
     .filter((exam) => {
-      const date = parseDate(exam.date);
-      return !Number.isNaN(date.getTime()) && date >= addDays(today, 0);
+      const endDate = parseDate(exam.endDate);
+      return !Number.isNaN(endDate.getTime()) && endDate >= today;
     })
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
     .slice(0, limit);
 }
 
@@ -432,7 +430,8 @@ export function loadDemoData() {
     {
       id: 'demo_e1',
       name: 'First Term Examination',
-      date: iso(12),
+      startDate: iso(12),
+      endDate: iso(16),
       time: '09:00',
       subjects: [
         {
@@ -448,7 +447,8 @@ export function loadDemoData() {
     {
       id: 'demo_e2',
       name: 'Chemistry Unit Test',
-      date: iso(26),
+      startDate: iso(26),
+      endDate: iso(26),
       time: '11:30',
       subjects: [
         {
@@ -469,5 +469,3 @@ export function loadDemoData() {
     settings: { theme: state.settings.theme, dailyGoal: state.settings.dailyGoal }
   });
 }
-
-export { DAY_ORDER };

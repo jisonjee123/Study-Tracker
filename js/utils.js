@@ -54,11 +54,6 @@ export function timeToMinutes(value) {
   return h * 60 + m;
 }
 
-export function minutesToTime(total) {
-  const clamped = ((Math.round(total) % 1440) + 1440) % 1440;
-  return `${pad(Math.floor(clamped / 60))}:${pad(clamped % 60)}`;
-}
-
 export function nowTime() {
   const now = new Date();
   return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -80,11 +75,6 @@ export function formatMinutes(minutes) {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-export function formatHours(minutes) {
-  const hours = Math.max(0, Number(minutes) || 0) / 60;
-  return hours >= 10 ? hours.toFixed(0) : hours.toFixed(1);
-}
-
 export function formatTime(hhmm) {
   const minutes = timeToMinutes(hhmm);
   if (!Number.isFinite(minutes)) return '';
@@ -99,6 +89,13 @@ export function formatDate(iso, opts = {}) {
   const date = parseDate(iso);
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...opts });
+}
+
+export function formatDateRange(startISO, endISO, opts = {}) {
+  const start = formatDate(startISO, opts);
+  const end = formatDate(endISO, opts);
+  if (!start || !end || startISO === endISO) return start;
+  return `${start} – ${end}`;
 }
 
 export function formatLongDate(date = new Date()) {

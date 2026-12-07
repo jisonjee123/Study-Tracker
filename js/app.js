@@ -1,6 +1,6 @@
 // Application shell: navigation, routing, theme and sidebar summary.
 import { pendingTasks, store, todayMinutes, upcomingExams } from './store.js';
-import { DAY_NAMES, formatLongDate, formatMinutes, clamp } from './utils.js';
+import { formatLongDate, formatMinutes, clamp } from './utils.js';
 import { icon, icons, progressBar } from './ui.js';
 import { destroyCharts } from './charts.js';
 
@@ -151,12 +151,7 @@ function currentKey() {
   return Object.prototype.hasOwnProperty.call(ROUTES, raw) ? raw : 'dashboard';
 }
 
-function rerender() {
-  const key = currentKey();
-  if (key !== currentRoute) {
-    renderRoute();
-    return;
-  }
+function teardown() {
   destroyCharts();
   if (typeof cleanup === 'function') {
     try {
@@ -167,6 +162,15 @@ function rerender() {
   }
   cleanup = null;
   view.innerHTML = '';
+}
+
+function rerender() {
+  const key = currentKey();
+  if (key !== currentRoute) {
+    renderRoute();
+    return;
+  }
+  teardown();
   cleanup = ROUTES[key].view(view) || null;
   icons();
 }
@@ -176,22 +180,13 @@ function renderRoute() {
   currentRoute = key;
   const route = ROUTES[key];
 
-  destroyCharts();
-  if (typeof cleanup === 'function') {
-    try {
-      cleanup();
-    } catch (error) {
-      console.warn('[study-tracker] View cleanup failed', error);
-    }
-  }
-  cleanup = null;
+  teardown();
 
   pageTitle.textContent = route.title;
   pageSubtitle.textContent = route.subtitle;
   document.title = `${route.title} · Study Tracker`;
   todayPill.textContent = formatLongDate();
 
-  view.innerHTML = '';
   cleanup = route.view(view) || null;
   renderNav();
   icons();
